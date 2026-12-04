@@ -49,6 +49,7 @@
 
       <nav class="tabs" aria-label="Secciones">
         <button type="button" class="tab is-active" data-tab="directo">Cámaras</button>
+        <button type="button" class="tab" data-tab="cuadros">Cuadros</button>
         <button type="button" class="tab" data-tab="grafica">Gráfica</button>
         <button type="button" class="tab" data-tab="fotos">Fotos</button>
         <button type="button" class="tab" data-tab="musica">Música</button>
@@ -63,6 +64,16 @@
         <div class="grid" id="planosGrid"></div>
         <h2>Videos</h2>
         <div class="grid" id="videosGrid"></div>
+      </section>
+
+      <section class="panel" data-panel="cuadros" hidden>
+        <div class="row-title">
+          <h2>Cuadros de los planos</h2>
+          <button type="button" id="cuadrosPrevio">Ver plano en previo</button>
+        </div>
+        <div class="plano-tabs" id="planoTabs"></div>
+        <div class="cuadros-grid" id="cuadrosGrid"></div>
+        <p class="hint">Cada cuadro conserva su recorte y posición del plano: si cambiás la cámara, el recorte queda igual.</p>
       </section>
 
       <section class="panel" data-panel="grafica" hidden>

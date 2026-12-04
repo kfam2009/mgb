@@ -231,6 +231,115 @@
     return `${m}:${s}`;
   }
 
+  // ---------- Cuadros de los planos ----------
+
+  let selectedPlano = CFG.planos[0]?.key || null;
+  try {
+    const saved = localStorage.getItem("mgb-plano");
+    if (CFG.planos.some((p) => p.key === saved)) selectedPlano = saved;
+  } catch {}
+
+  function cuadroSources() {
+    const seen = new Set();
+    return [...CFG.camaras, ...(CFG.cuadros.extras || [])].filter((s) => !seen.has(s.key) && seen.add(s.key));
+  }
+
+  function planoLayers(planoKey) {
+    const info = state.inputs.get(planoKey);
+    if (!info) return null;
+    return [...info.el.querySelectorAll(":scope > overlay")]
+      .map((el) => ({ index: Number(el.getAttribute("index")), key: el.getAttribute("key") || "" }))
+      .filter((layer) => !CFG.cuadros.capasFijas.includes(layer.index))
+      .sort((a, b) => a.index - b.index);
+  }
+
+  function buildCuadros() {
+    const tabs = $("planoTabs");
+    tabs.innerHTML = "";
+    CFG.planos.forEach((plano) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = plano.label;
+      button.dataset.key = plano.key;
+      button.addEventListener("click", () => {
+        selectedPlano = plano.key;
+        try {
+          localStorage.setItem("mgb-plano", plano.key);
+        } catch {}
+        $("cuadrosGrid").dataset.signature = "";
+        renderCuadros();
+      });
+      tabs.appendChild(button);
+    });
+    $("cuadrosPrevio").addEventListener("click", () => {
+      const plano = CFG.planos.find((p) => p.key === selectedPlano);
+      if (plano) run(`Previo: ${plano.label}`, [["PreviewInput", { Input: plano.key }]]);
+    });
+  }
+
+  function renderCuadros() {
+    document.querySelectorAll("#planoTabs button").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.key === selectedPlano);
+      b.classList.toggle("on-program", b.dataset.key === state.program);
+      b.classList.toggle("on-preview", b.dataset.key === state.preview);
+    });
+    const grid = $("cuadrosGrid");
+    if (grid.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+    const layers = planoLayers(selectedPlano);
+    const signature = JSON.stringify([selectedPlano, layers, state.inputs.size]);
+    if (grid.dataset.signature === signature) return;
+    grid.dataset.signature = signature;
+    grid.innerHTML = "";
+    if (!layers) {
+      grid.innerHTML = `<p class="empty">Este plano no está en vMix.</p>`;
+      return;
+    }
+    if (!layers.length) {
+      grid.innerHTML = `<p class="empty">Este plano no tiene cuadros.</p>`;
+      return;
+    }
+    const sources = cuadroSources();
+    const plano = CFG.planos.find((p) => p.key === selectedPlano);
+    layers.forEach((layer) => {
+      const card = document.createElement("label");
+      card.className = "cuadro";
+      const name = CFG.cuadros.nombres[layer.index] || `Capa ${layer.index}`;
+      card.innerHTML = `<span class="cuadro-name"></span><select></select><small></small>`;
+      card.querySelector(".cuadro-name").textContent = name;
+      const select = card.querySelector("select");
+      const options = [...sources];
+      if (layer.key && !options.some((s) => s.key === layer.key)) {
+        options.unshift({ label: state.inputs.get(layer.key)?.title || "Otra fuente", key: layer.key });
+      }
+      options.forEach((source) => {
+        const option = document.createElement("option");
+        option.value = source.key;
+        const info = state.inputs.get(source.key);
+        option.textContent = info ? `${source.label} (#${info.number})` : `${source.label} (no está)`;
+        option.disabled = !info;
+        select.appendChild(option);
+      });
+      if (!layer.key) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "(vacío)";
+        select.prepend(option);
+      }
+      select.value = layer.key;
+      const current = state.inputs.get(layer.key);
+      card.querySelector("small").textContent = current ? current.title : "";
+      select.addEventListener("change", () => {
+        const source = options.find((s) => s.key === select.value);
+        if (!source) return;
+        run(`${plano.label} · ${name}: ${source.label}`, [
+          ["SetMultiViewOverlay", { Input: selectedPlano, Value: `${layer.index},${source.key}` }]
+        ]);
+        select.blur();
+      });
+      grid.appendChild(card);
+    });
+  }
+
   // ---------- Zócalos ----------
 
   function zocaloText(item) {
@@ -585,6 +694,7 @@
     $("programName").textContent = inputLabel(state.program);
     $("previewName").textContent = inputLabel(state.preview);
     paintSources();
+    renderCuadros();
     paintMusic();
     paintSalida();
     renderFotos();
@@ -645,6 +755,7 @@
   }
 
   buildSources();
+  buildCuadros();
   buildMusic();
   bindZocalos();
   bindFotos();

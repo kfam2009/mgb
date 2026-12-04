@@ -209,6 +209,28 @@ input[type="text"], select {
 .src.is-missing { opacity: 0.45; border-style: dashed; }
 .src.is-confirm, button.is-confirm { background: var(--warn); border-color: #ffd08a; color: #1d1200; }
 
+/* ---------- Cuadros ---------- */
+
+.plano-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.plano-tabs button { color: var(--muted); border-width: 2px; }
+.plano-tabs button.is-active { background: var(--accent); border-color: var(--accent); color: #04121c; }
+.plano-tabs button.on-program:not(.is-active) { border-color: var(--program); color: #ff8d86; }
+.plano-tabs button.on-preview:not(.is-active) { border-color: var(--preview); color: #7ce3ad; }
+
+.cuadros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.cuadro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.cuadro-name { font-weight: 850; }
+.cuadro select { width: 100%; min-height: 44px; }
+.cuadro small { color: var(--muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- Gráfica / zócalos ---------- */
 
 .graf-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; }
