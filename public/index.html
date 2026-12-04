@@ -47,12 +47,30 @@
         </div>
       </section>
 
+      <section class="monitors" id="monitors">
+        <article class="monitor is-preview">
+          <div class="monitor-label">PREVIO</div>
+          <div class="monitor-screen" id="previewScreen">
+            <img id="previewImg" alt="">
+            <p class="monitor-msg" id="previewMsg">Cargando…</p>
+          </div>
+        </article>
+        <article class="monitor is-program">
+          <div class="monitor-label">PROGRAM</div>
+          <div class="monitor-screen" id="programScreen">
+            <img id="programImg" alt="">
+            <p class="monitor-msg" id="programMsg">Cargando…</p>
+          </div>
+        </article>
+      </section>
+
       <nav class="tabs" aria-label="Secciones">
         <button type="button" class="tab is-active" data-tab="directo">Cámaras</button>
         <button type="button" class="tab" data-tab="cuadros">Cuadros</button>
         <button type="button" class="tab" data-tab="grafica">Gráfica</button>
         <button type="button" class="tab" data-tab="musica">Música</button>
         <button type="button" class="tab" data-tab="salida">Salida</button>
+        <button type="button" class="tab-mon" id="monitorsToggle">Monitores</button>
         <button type="button" class="tab-out" id="outAllButton" title="Saca zócalo, logo y placas">OUT GRÁFICA</button>
       </nav>
 

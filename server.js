@@ -21,6 +21,14 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const ZOCALO_DATA_PATH = path.join(DATA_DIR, "zocalos.json");
 const ZOCALO_BACKUP_PATH = path.join(DATA_DIR, "zocalos.backup.json");
+// Lista inicial (va en GitHub). La lista real (data/zocalos.json) NO se sube,
+// así actualizar el panel nunca pisa los zócalos cargados.
+const ZOCALO_DEFAULT_PATH = path.join(__dirname, "data", "zocalos.default.json");
+const os = require("os");
+const IS_LOCAL_VMIX =
+  !USE_VMIX_BRIDGE &&
+  (process.env.MONITOR_SNAPSHOTS === "1" || ["127.0.0.1", "localhost", "::1"].includes(VMIX_HOST.toLowerCase()));
+const SNAPSHOT_DIR = path.join(os.tmpdir(), "panel-mgb-monitores");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -81,12 +89,13 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
 // ---------- Zócalos (lista guardada en el servidor) ----------
 
 function readZocalos() {
-  try {
-    const data = JSON.parse(fs.readFileSync(ZOCALO_DATA_PATH, "utf8"));
-    return Array.isArray(data.items) ? data : { items: [] };
-  } catch {
-    return { items: [] };
+  for (const file of [ZOCALO_DATA_PATH, ZOCALO_DEFAULT_PATH]) {
+    try {
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (Array.isArray(data.items)) return data;
+    } catch {}
   }
+  return { items: [] };
 }
 
 function writeZocalos(data) {
@@ -267,6 +276,92 @@ async function proxyVmix(req, res, pathname) {
   }
 }
 
+// ---------- Monitores ----------
+// Previo y Program por captura (SnapshotInput / Snapshot). vMix guarda el JPG en
+// disco, así que solo funciona cuando el panel corre en la misma PC que vMix.
+// Remoto: Program por LiveLAN de vMix (si está activado), a través de /livelan/.
+
+const snapshotBusy = new Map();
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForFile(file, timeoutMs = 2500) {
+  const started = Date.now();
+  let lastSize = -1;
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const { size } = await fs.promises.stat(file);
+      if (size > 0 && size === lastSize) return fs.promises.readFile(file);
+      lastSize = size;
+    } catch {}
+    await sleep(60);
+  }
+  throw new Error("vMix no generó la captura");
+}
+
+async function takeSnapshot(which) {
+  if (snapshotBusy.has(which)) return snapshotBusy.get(which);
+  const job = (async () => {
+    await fs.promises.mkdir(SNAPSHOT_DIR, { recursive: true });
+    const file = path.join(SNAPSHOT_DIR, `${which}-${Date.now()}.jpg`);
+    if (which === "program") {
+      await requestVmixDirect(`/api/?Function=Snapshot&Value=${encodeURIComponent(file)}`);
+    } else {
+      const xml = (await requestVmixDirect("/api/")).body.toString("utf8");
+      const preview = xml.match(/<preview>(\d+)<\/preview>/)?.[1];
+      if (!preview) throw new Error("Sin previo");
+      await requestVmixDirect(`/api/?Function=SnapshotInput&Input=${preview}&Value=${encodeURIComponent(file)}`);
+    }
+    try {
+      return await waitForFile(file);
+    } finally {
+      fs.promises.unlink(file).catch(() => {});
+    }
+  })();
+  snapshotBusy.set(which, job);
+  try {
+    return await job;
+  } finally {
+    snapshotBusy.delete(which);
+  }
+}
+
+async function serveSnapshot(res, which) {
+  if (!IS_LOCAL_VMIX) {
+    send(res, 409, "Las capturas solo funcionan con el panel en la PC de vMix");
+    return;
+  }
+  try {
+    send(res, 200, await takeSnapshot(which), "image/jpeg");
+  } catch (error) {
+    send(res, 502, error.message);
+  }
+}
+
+function proxyLiveLan(req, res, pathname) {
+  if (USE_VMIX_BRIDGE) {
+    send(res, 409, "LiveLAN no disponible en modo bridge");
+    return;
+  }
+  const url = new URL(req.url, "http://panel");
+  const vmixReq = http.request(
+    { host: VMIX_HOST, port: VMIX_PORT, method: "GET", path: `${pathname}${url.search}`, timeout: 10000 },
+    (vmixRes) => {
+      res.writeHead(vmixRes.statusCode || 502, {
+        "Content-Type": vmixRes.headers["content-type"] || "application/octet-stream",
+        "Cache-Control": "no-store"
+      });
+      vmixRes.pipe(res);
+    }
+  );
+  vmixReq.on("timeout", () => vmixReq.destroy());
+  vmixReq.on("error", () => send(res, 502, "No pude conectar con LiveLAN de vMix"));
+  req.on("close", () => vmixReq.destroy());
+  vmixReq.end();
+}
+
 // ---------- Estáticos ----------
 
 function serveStatic(res, pathname) {
@@ -304,10 +399,15 @@ const server = http.createServer((req, res) => {
       panel: "MGB",
       mode: VMIX_ACCESS_MODE,
       vmix: USE_VMIX_BRIDGE ? null : `${VMIX_HOST}:${VMIX_PORT}`,
-      bridge: USE_VMIX_BRIDGE ? bridgeStatus() : null
+      bridge: USE_VMIX_BRIDGE ? bridgeStatus() : null,
+      snapshots: IS_LOCAL_VMIX,
+      livelan: !USE_VMIX_BRIDGE
     });
     return;
   }
+  if (pathname === "/monitor/program.jpg") return void serveSnapshot(res, "program");
+  if (pathname === "/monitor/preview.jpg") return void serveSnapshot(res, "preview");
+  if (pathname.startsWith("/livelan/")) return void proxyLiveLan(req, res, pathname);
   if (pathname === "/data/zocalos") return void serveZocalos(req, res);
   if (pathname === "/bridge/poll") return void serveBridgePoll(req, res);
   if (pathname === "/bridge/result") return void serveBridgeResult(req, res);

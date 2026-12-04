@@ -322,3 +322,50 @@ input[type="text"], select {
   .zocalo-form { grid-template-columns: 1fr 1fr; }
   .live-flags { display: none; }
 }
+
+/* ---------- Monitores ---------- */
+
+.monitors { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); justify-content: center; gap: 10px; margin-bottom: 10px; }
+.monitor { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.monitor-label { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.1em; padding: 5px 10px; }
+.monitor.is-preview .monitor-label { background: #0f3a26; color: #7ce3ad; }
+.monitor.is-program .monitor-label { background: #3a1311; color: #ff8d86; }
+.monitor-screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.monitor-screen img, .monitor-screen .monitor-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.monitor-msg {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tab-mon { color: var(--muted); white-space: nowrap; }
+.tab-mon.is-active { border-color: var(--accent); color: var(--accent); }
+.tabs .tab-mon { margin-left: auto; }
+.tabs .tab-mon + .tab-out { margin-left: 0; }
+
+/* ---------- Botón al previo ---------- */
+
+.src-wrap { display: flex; flex-direction: column; }
+.src-wrap .src { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.src-pv {
+  min-height: 30px;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: #10161f;
+  color: #7ce3ad;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.src-pv.on-preview { background: var(--preview); color: #062014; border-color: var(--preview); }
+
+@media (max-width: 860px) {
+  .monitors { grid-template-columns: 1fr 1fr; gap: 6px; }
+}

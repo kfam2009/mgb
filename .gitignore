@@ -3,3 +3,4 @@ runtime/
 *.tmp
 data/zocalos.backup.json
 *.log
+data/zocalos.json

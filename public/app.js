@@ -160,9 +160,21 @@
       const grid = $(gridId);
       grid.innerHTML = "";
       items.forEach((item) => {
+        const wrap = document.createElement("div");
+        wrap.className = "src-wrap";
         const button = sourceButton(item);
         button.addEventListener("click", () => goToAir(item, opts));
-        grid.appendChild(button);
+        const pv = document.createElement("button");
+        pv.type = "button";
+        pv.className = "src-pv";
+        pv.textContent = "AL PREVIO";
+        pv.dataset.pvKey = item.key;
+        pv.addEventListener("click", () => {
+          const pre = opts.isVideo ? [["Restart", { Input: item.key }]] : [];
+          run(`Previo: ${item.label}`, [...pre, ["PreviewInput", { Input: item.key }]]);
+        });
+        wrap.append(button, pv);
+        grid.appendChild(wrap);
       });
     };
     build("camarasGrid", CFG.camaras, {});
@@ -201,6 +213,7 @@
   }
 
   function paintSources() {
+    document.querySelectorAll(".src-pv").forEach((pv) => pv.classList.toggle("on-preview", state.preview === pv.dataset.pvKey));
     document.querySelectorAll(".src[data-key]").forEach((button) => {
       const key = button.dataset.key;
       const info = state.inputs.get(key);
@@ -649,6 +662,132 @@
     }
   }
 
+  // ---------- Monitores ----------
+
+  const monitors = { on: true, mode: null, loops: {} };
+
+  function monitorMsg(which, text) {
+    const msg = $(`${which}Msg`);
+    msg.textContent = text || "";
+    msg.hidden = !text;
+  }
+
+  function snapshotLoop(which) {
+    const img = $(`${which}Img`);
+    let lastUrl = null;
+    const tick = async () => {
+      if (!monitors.on || monitors.mode !== "snapshots") {
+        monitors.loops[which] = null;
+        return;
+      }
+      const started = Date.now();
+      try {
+        const response = await fetch(`monitor/${which}.jpg?t=${started}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(await response.text());
+        const url = URL.createObjectURL(await response.blob());
+        img.src = url;
+        img.hidden = false;
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = url;
+        monitorMsg(which, "");
+      } catch (error) {
+        monitorMsg(which, `Sin imagen: ${error.message}`);
+      }
+      monitors.loops[which] = setTimeout(tick, Math.max(150, 500 - (Date.now() - started)));
+    };
+    if (!monitors.loops[which]) tick();
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`No pude cargar ${src}`));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function startLiveLan() {
+    const screen = $("programScreen");
+    $("programImg").hidden = true;
+    monitorMsg("preview", "El previo se ve cuando el panel corre en la misma PC que vMix.");
+    try {
+      const check = await fetch("livelan/stream.m3u8", { cache: "no-store" });
+      if (!check.ok) throw new Error("off");
+    } catch {
+      monitorMsg("program", "Para ver el Program desde acá, activá LiveLAN en vMix (Settings > Web Controller / Outputs) y recargá.");
+      return;
+    }
+    try {
+      if (!window.videojs) {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = "livelan/video-js.css";
+        document.head.appendChild(css);
+        await loadScript("livelan/video.min.js");
+      }
+      monitorMsg("program", "");
+      const video = document.createElement("video-js");
+      video.className = "video-js monitor-video";
+      video.setAttribute("muted", "");
+      video.setAttribute("autoplay", "");
+      video.setAttribute("playsinline", "");
+      screen.appendChild(video);
+      const player = window.videojs(video, { liveui: true, controls: false, muted: true, fluid: false });
+      player.src({ src: "livelan/stream.m3u8", type: "application/x-mpegURL" });
+      player.play()?.catch(() => {});
+      monitors.player = player;
+      monitorMsg("program", "");
+    } catch (error) {
+      monitorMsg("program", `LiveLAN: ${error.message}`);
+    }
+  }
+
+  async function startMonitors() {
+    if (!monitors.on) return;
+    if (!monitors.mode) {
+      try {
+        const status = await fetch("status", { cache: "no-store" }).then((r) => r.json());
+        monitors.mode = status.snapshots ? "snapshots" : status.livelan ? "livelan" : "none";
+      } catch {
+        monitors.mode = "none";
+      }
+    }
+    if (monitors.mode === "snapshots") {
+      snapshotLoop("preview");
+      snapshotLoop("program");
+    } else if (monitors.mode === "livelan") {
+      if (!monitors.player) startLiveLan();
+    } else {
+      monitorMsg("preview", "Monitores no disponibles en este modo.");
+      monitorMsg("program", "Monitores no disponibles en este modo.");
+    }
+  }
+
+  function setMonitors(on) {
+    monitors.on = on;
+    $("monitors").hidden = !on;
+    $("monitorsToggle").classList.toggle("is-active", on);
+    if (!on && monitors.player) {
+      monitors.player.dispose();
+      monitors.player = null;
+    }
+    try {
+      localStorage.setItem("mgb-monitores", on ? "1" : "0");
+    } catch {}
+    if (on) startMonitors();
+  }
+
+  function bindMonitors() {
+    $("monitorsToggle").addEventListener("click", () => setMonitors(!monitors.on));
+    let on = true;
+    try {
+      on = localStorage.getItem("mgb-monitores") !== "0";
+    } catch {}
+    setMonitors(on);
+  }
+
   // ---------- General ----------
 
   function render() {
@@ -707,7 +846,6 @@
   function setMode(mode) {
     state.mode = mode === "previo" ? "previo" : "directo";
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === state.mode));
-    $("takeButton").hidden = state.mode !== "previo";
     document.body.classList.toggle("mode-previo", state.mode === "previo");
     try {
       localStorage.setItem("mgb-mode", state.mode);
@@ -719,6 +857,7 @@
   buildMusic();
   bindZocalos();
   bindSalida();
+  bindMonitors();
   setMode("directo");
   bindGeneral();
   loadZocalos();
