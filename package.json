@@ -1,0 +1,12 @@
+{
+  "name": "panel-mgb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Panel de control web para el vMix de MGB.",
+  "scripts": {
+    "start": "node server.js",
+    "bridge": "node bridge-client.js",
+    "check": "node --check server.js && node --check bridge-client.js && node --check public/app.js && node --check public/mgb-config.js"
+  },
+  "engines": { "node": ">=18" }
+}

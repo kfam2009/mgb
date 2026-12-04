@@ -1,0 +1,5 @@
+node_modules/
+runtime/
+*.tmp
+data/zocalos.backup.json
+*.log

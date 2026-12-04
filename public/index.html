@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel MGB</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">MGB</span>
+          <span class="brand-sub">Panel de transmisión</span>
+        </div>
+        <div class="live-flags">
+          <span class="flag" id="flagStream">STREAM</span>
+          <span class="flag" id="flagRec">REC</span>
+          <span class="flag" id="flagFtb">NEGRO</span>
+        </div>
+        <div class="status" id="status">Conectando…</div>
+      </header>
+
+      <section class="bus">
+        <div class="bus-box is-program">
+          <span class="bus-label">AL AIRE</span>
+          <strong id="programName">—</strong>
+        </div>
+        <div class="bus-box is-preview">
+          <span class="bus-label">PREVIO</span>
+          <strong id="previewName">—</strong>
+        </div>
+        <div class="bus-tools">
+          <div class="mode-switch" role="group" aria-label="Modo de botones">
+            <button type="button" data-mode="directo" class="is-active">Directo</button>
+            <button type="button" data-mode="previo">Previo</button>
+          </div>
+          <select id="transitionSelect" aria-label="Transición">
+            <option value="Cut">Corte</option>
+            <option value="Fade" selected>Fundido</option>
+            <option value="Stinger1">Stinger</option>
+            <option value="Wipe">Wipe</option>
+            <option value="CubeZoom">Cubo</option>
+          </select>
+          <button type="button" class="btn-take" id="takeButton">PASAR</button>
+        </div>
+      </section>
+
+      <nav class="tabs" aria-label="Secciones">
+        <button type="button" class="tab is-active" data-tab="directo">Cámaras</button>
+        <button type="button" class="tab" data-tab="grafica">Gráfica</button>
+        <button type="button" class="tab" data-tab="fotos">Fotos</button>
+        <button type="button" class="tab" data-tab="musica">Música</button>
+        <button type="button" class="tab" data-tab="salida">Salida</button>
+        <button type="button" class="tab-out" id="outAllButton" title="Saca zócalo, logo y placas">OUT GRÁFICA</button>
+      </nav>
+
+      <section class="panel" data-panel="directo">
+        <h2>Cámaras</h2>
+        <div class="grid" id="camarasGrid"></div>
+        <h2>Planos</h2>
+        <div class="grid" id="planosGrid"></div>
+        <h2>Videos</h2>
+        <div class="grid" id="videosGrid"></div>
+      </section>
+
+      <section class="panel" data-panel="grafica" hidden>
+        <div class="graf-layout">
+          <div class="graf-col">
+            <div class="row-title">
+              <h2>Zócalos <small>Overlay 1</small></h2>
+              <label class="check"><input type="checkbox" id="zocaloConLogo" checked> con logo</label>
+            </div>
+            <div class="zocalo-now">
+              <span>En el GT:</span>
+              <strong id="zocaloActual">—</strong>
+              <button type="button" class="btn-on" id="zocaloIn">ENTRAR</button>
+              <button type="button" class="btn-off" id="zocaloOut">SALIR</button>
+            </div>
+            <form class="zocalo-form" id="zocaloForm" autocomplete="off">
+              <input type="hidden" id="zocaloEditId">
+              <input type="text" id="zocaloNombre" placeholder="Nombre (ej: BRUNO &quot;POLO&quot; CHRISTIA)" required>
+              <input type="text" id="zocaloCargo" placeholder="Cargo (ej: TITULAR MGB)">
+              <button type="submit" id="zocaloGuardar">Agregar</button>
+              <button type="button" id="zocaloCancelar" hidden>Cancelar</button>
+            </form>
+            <div class="zocalo-list" id="zocaloList"></div>
+          </div>
+          <div class="graf-col">
+            <h2>Logo <small>Overlay 2</small></h2>
+            <div class="grid" id="logoGrid"></div>
+            <h2>Placas <small>Overlay 3</small></h2>
+            <div class="grid" id="placasGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="fotos" hidden>
+        <div class="row-title">
+          <h2>Fotos de la lista</h2>
+          <div class="inline-actions">
+            <button type="button" data-fotos="prev">◀ Anterior</button>
+            <button type="button" data-fotos="next">Siguiente ▶</button>
+          </div>
+        </div>
+        <div class="grid" id="fotosAireGrid"></div>
+        <div class="foto-list" id="fotoList"></div>
+      </section>
+
+      <section class="panel" data-panel="musica" hidden>
+        <div class="row-title">
+          <h2>Música</h2>
+          <label class="master">Master
+            <input type="range" min="0" max="100" id="masterVolume">
+            <span id="masterVolumeValue">—</span>
+          </label>
+        </div>
+        <div class="music-list" id="musicList"></div>
+      </section>
+
+      <section class="panel" data-panel="salida" hidden>
+        <h2>Salida</h2>
+        <div class="grid grid-big">
+          <button type="button" class="src" id="streamButton">STREAMING</button>
+          <button type="button" class="src" id="recButton">GRABACIÓN</button>
+          <button type="button" class="src" id="ftbButton">FUNDIDO A NEGRO</button>
+        </div>
+        <p class="hint">Streaming y grabación piden un segundo toque para confirmar.</p>
+        <dl class="info" id="vmixInfo"></dl>
+      </section>
+
+      <p class="log" id="log"></p>
+    </main>
+
+    <script src="mgb-config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
