@@ -664,7 +664,7 @@
 
   // ---------- Monitores ----------
 
-  const monitors = { on: true, mode: null, loops: {} };
+  const monitors = { on: true, mode: null, status: null, loops: {}, snap: {} };
 
   function monitorMsg(which, text) {
     const msg = $(`${which}Msg`);
@@ -676,7 +676,7 @@
     const img = $(`${which}Img`);
     let lastUrl = null;
     const tick = async () => {
-      if (!monitors.on || monitors.mode !== "snapshots") {
+      if (!monitors.on || !monitors.snap[which]) {
         monitors.loops[which] = null;
         return;
       }
@@ -744,19 +744,67 @@
     }
   }
 
+  function startSnapshots(which) {
+    monitors.snap[which] = true;
+    snapshotLoop(which);
+  }
+
+  // Video fluido desde vMix External (MJPEG por ffmpeg); si falla, vuelve a capturas
+  function startExternal(which) {
+    const img = $(`${which}Img`);
+    monitors.snap[which] = false;
+    monitorMsg(which, "Conectando External…");
+    img.onload = () => monitorMsg(which, "");
+    img.onerror = () => {
+      img.onerror = null;
+      img.removeAttribute("src");
+      if (!monitors.on) return;
+      if (monitors.status?.snapshots) {
+        monitorMsg(which, "");
+        startSnapshots(which);
+        log(`Monitor ${which === "program" ? "Program" : "Previo"}: External no disponible, uso capturas`, true);
+      } else {
+        monitorMsg(which, `No llega "${monitors.status.external[which]}". Activá External en vMix y tocá Monitores dos veces.`);
+      }
+    };
+    img.hidden = false;
+    img.src = `monitor/${which}.mjpg?t=${Date.now()}`;
+    // el primer cuadro marca que llegó
+    const firstFrame = setInterval(() => {
+      if (img.naturalWidth) {
+        monitorMsg(which, "");
+        clearInterval(firstFrame);
+      }
+    }, 300);
+    setTimeout(() => clearInterval(firstFrame), 15000);
+  }
+
+  function stopMonitors() {
+    ["preview", "program"].forEach((which) => {
+      monitors.snap[which] = false;
+      const img = $(`${which}Img`);
+      img.onerror = null;
+      img.removeAttribute("src");
+    });
+  }
+
   async function startMonitors() {
     if (!monitors.on) return;
     if (!monitors.mode) {
       try {
         const status = await fetch("status", { cache: "no-store" }).then((r) => r.json());
-        monitors.mode = status.snapshots ? "snapshots" : status.livelan ? "livelan" : "none";
+        monitors.status = status;
+        monitors.mode = status.external ? "external" : status.snapshots ? "snapshots" : status.livelan ? "livelan" : "none";
       } catch {
         monitors.mode = "none";
       }
     }
-    if (monitors.mode === "snapshots") {
-      snapshotLoop("preview");
-      snapshotLoop("program");
+    if (monitors.mode === "external") {
+      startExternal("preview");
+      startExternal("program");
+    } else if (monitors.mode === "snapshots") {
+      startSnapshots("preview");
+      startSnapshots("program");
     } else if (monitors.mode === "livelan") {
       if (!monitors.player) startLiveLan();
     } else {
@@ -769,9 +817,12 @@
     monitors.on = on;
     $("monitors").hidden = !on;
     $("monitorsToggle").classList.toggle("is-active", on);
-    if (!on && monitors.player) {
-      monitors.player.dispose();
-      monitors.player = null;
+    if (!on) {
+      stopMonitors();
+      if (monitors.player) {
+        monitors.player.dispose();
+        monitors.player = null;
+      }
     }
     try {
       localStorage.setItem("mgb-monitores", on ? "1" : "0");

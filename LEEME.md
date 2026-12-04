@@ -33,8 +33,13 @@ Para usarlo desde una tablet o celular de la misma red, entrar a `http://IP-DE-L
 
 ## Monitores (Previo y Program)
 
-- **En la PC de vMix** (`PC CLIENTE`): se ven el Previo y el Program por capturas, unas 2 por segundo.
-- **Remoto por ZeroTier**: vMix solo guarda las capturas en su propio disco, así que el Previo no se puede ver. El Program se ve si se activa **LiveLAN** en vMix: el panel lo toma de `/livelan/`, con unos segundos de demora.
+- **En la PC de vMix**, con **External activado**: video fluido a 25 cuadros por segundo. El panel lee las cámaras virtuales de vMix con ffmpeg (`runtime\ffmpeg`, copiado del panel LU2):
+  - Program: cámara **"vMix Video"** (External 1, en Output).
+  - Previo: cámara **"vMix Video External 2"** (External 2, en Preview).
+  - En vMix: botón **External** encendido, y en Settings > External Output poner External 2 en **Preview**.
+  - Si External está apagado, el panel vuelve solo a capturas (unas 2 por segundo).
+- Desde otra PC (por ejemplo, por ZeroTier) se ven igual, abriendo el panel del cliente: `http://IP-DEL-CLIENTE:3000`.
+- **Panel corriendo en otra PC** (`REMOTO ZEROTIER`): vMix solo guarda las capturas en su propio disco, así que el Previo no se puede ver. El Program se ve si se activa **LiveLAN** en vMix: el panel lo toma de `/livelan/`, con unos segundos de demora.
 - El botón **Monitores** los oculta o los muestra.
 
 ## Zócalos guardados

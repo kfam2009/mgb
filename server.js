@@ -7,6 +7,7 @@
 //                         bridge-client.js, corriendo en la PC de vMix, los ejecuta.
 
 const http = require("http");
+const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
@@ -362,6 +363,118 @@ function proxyLiveLan(req, res, pathname) {
   vmixReq.end();
 }
 
+// ---------- Monitores por External (video fluido) ----------
+// vMix External aparece en Windows como cámara: "vMix Video" (External 1) y
+// "vMix Video External 2". ffmpeg las lee y las manda al navegador como MJPEG.
+
+const MONITOR_DEVICES = {
+  program: process.env.VMIX_PROGRAM_DEVICE || "vMix Video",
+  preview: process.env.VMIX_PREVIEW_DEVICE || "vMix Video External 2"
+};
+const MONITOR_SIZE = process.env.MONITOR_SIZE || "640:360";
+const MONITOR_FPS = Number(process.env.MONITOR_FPS || 25);
+const FFMPEG_PATH = resolveFfmpegPath();
+const EXTERNAL_ENABLED =
+  Boolean(FFMPEG_PATH) &&
+  (process.env.MONITOR_EXTERNAL === "1" || (process.platform === "win32" && process.env.MONITOR_EXTERNAL !== "0"));
+const monitorStreams = new Map();
+
+function resolveFfmpegPath() {
+  const candidates = [
+    process.env.FFMPEG_PATH,
+    path.join(__dirname, "runtime", "ffmpeg", "ffmpeg.exe"),
+    path.join(__dirname, "runtime", "ffmpeg.exe"),
+    path.join(__dirname, "tools", "ffmpeg", "ffmpeg.exe"),
+    path.join(__dirname, "tools", "ffmpeg.exe")
+  ].filter(Boolean);
+  return candidates.find((file) => fs.existsSync(file)) || null;
+}
+
+function getMonitorStream(name) {
+  const existing = monitorStreams.get(name);
+  if (existing && !existing.closed) {
+    clearTimeout(existing.idleTimer);
+    return existing;
+  }
+  const stream = { clients: new Set(), waiting: new Set(), lastChunk: null, closed: false, idleTimer: null, error: "" };
+  stream.process = spawn(
+    FFMPEG_PATH,
+    [
+      "-hide_banner", "-loglevel", "error",
+      "-f", "dshow", "-rtbufsize", "64M",
+      "-i", `video=${MONITOR_DEVICES[name]}`,
+      "-an",
+      "-vf", `scale=${MONITOR_SIZE},fps=${MONITOR_FPS}`,
+      "-c:v", "mjpeg", "-q:v", "6",
+      "-f", "mpjpeg", "pipe:1"
+    ],
+    { windowsHide: true }
+  );
+  stream.process.stdout.on("data", (chunk) => {
+    stream.lastChunk = chunk;
+    for (const res of stream.waiting) startMonitorResponse(stream, res);
+    stream.waiting.clear();
+    for (const client of stream.clients) {
+      if (!client.writableEnded) client.write(chunk);
+    }
+  });
+  stream.process.stderr.on("data", (chunk) => {
+    stream.error = String(chunk).trim().slice(-300);
+    console.error(`[monitor ${name}] ${stream.error}`);
+  });
+  const finish = () => {
+    if (stream.closed) return;
+    stream.closed = true;
+    monitorStreams.delete(name);
+    for (const client of stream.clients) client.end();
+    stream.clients.clear();
+    // nunca llegó imagen: avisar con error para que el panel pase a capturas
+    for (const res of stream.waiting) send(res, 502, `No pude abrir "${MONITOR_DEVICES[name]}": ${stream.error}`);
+    stream.waiting.clear();
+  };
+  stream.process.on("error", (error) => {
+    stream.error = error.message;
+    finish();
+  });
+  stream.process.on("exit", finish);
+  monitorStreams.set(name, stream);
+  return stream;
+}
+
+function startMonitorResponse(stream, res) {
+  if (res.writableEnded || res.headersSent) return;
+  res.writeHead(200, {
+    "Content-Type": "multipart/x-mixed-replace; boundary=ffmpeg",
+    "Cache-Control": "no-store",
+    Connection: "close"
+  });
+  stream.clients.add(res);
+}
+
+function serveExternalMonitor(req, res, name) {
+  if (!EXTERNAL_ENABLED) {
+    send(res, 409, "Monitores External no disponibles (falta ffmpeg o no es Windows)");
+    return;
+  }
+  const stream = getMonitorStream(name);
+  if (stream.lastChunk) startMonitorResponse(stream, res);
+  else stream.waiting.add(res);
+  req.on("close", () => {
+    stream.waiting.delete(res);
+    stream.clients.delete(res);
+    if (!stream.clients.size && !stream.waiting.size && !stream.closed) {
+      // sin nadie mirando: cortar ffmpeg a los 5 s para no gastar CPU
+      stream.idleTimer = setTimeout(() => {
+        if (!stream.clients.size && !stream.waiting.size) stream.process.kill();
+      }, 5000);
+    }
+  });
+}
+
+process.on("exit", () => {
+  for (const stream of monitorStreams.values()) stream.process.kill();
+});
+
 // ---------- Estáticos ----------
 
 function serveStatic(res, pathname) {
@@ -401,10 +514,13 @@ const server = http.createServer((req, res) => {
       vmix: USE_VMIX_BRIDGE ? null : `${VMIX_HOST}:${VMIX_PORT}`,
       bridge: USE_VMIX_BRIDGE ? bridgeStatus() : null,
       snapshots: IS_LOCAL_VMIX,
+      external: EXTERNAL_ENABLED ? MONITOR_DEVICES : null,
       livelan: !USE_VMIX_BRIDGE
     });
     return;
   }
+  if (pathname === "/monitor/program.mjpg") return void serveExternalMonitor(req, res, "program");
+  if (pathname === "/monitor/preview.mjpg") return void serveExternalMonitor(req, res, "preview");
   if (pathname === "/monitor/program.jpg") return void serveSnapshot(res, "program");
   if (pathname === "/monitor/preview.jpg") return void serveSnapshot(res, "preview");
   if (pathname.startsWith("/livelan/")) return void proxyLiveLan(req, res, pathname);
@@ -419,6 +535,11 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Panel MGB: http://localhost:${PORT}${PANEL_BASE_PATH}/`);
+  console.log(
+    EXTERNAL_ENABLED
+      ? `Monitores: External (${MONITOR_DEVICES.program} / ${MONITOR_DEVICES.preview}) con ${FFMPEG_PATH}`
+      : "Monitores: capturas (ffmpeg no encontrado)"
+  );
   console.log(
     USE_VMIX_BRIDGE
       ? "vMix: modo bridge (esperando bridge-client.js en la PC de vMix)"
