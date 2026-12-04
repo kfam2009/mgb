@@ -26,7 +26,6 @@ Para usarlo desde una tablet o celular de la misma red, entrar a `http://IP-DE-L
   - Los videos arrancan siempre desde el principio.
 - **Cuadros**: para cada plano (2, 3 y 4 cámaras, con o sin video) se elige qué cámara va en cada cuadro. Cada cuadro conserva su recorte y posición. El marco PNG (capa 9) no se toca.
 - **Gráfica**: zócalos de nombre y cargo (GT `MGB - LOWER THIRD`, Overlay 1). La lista se guarda en `data/zocalos.json`. Con "con logo" activado, entra y sale junto con el logo animado (Overlay 2). Las placas WhatsApp, Bahía Blanca y Logos redes van al Overlay 3, una por vez.
-- **Fotos**: la lista de fotos de la capacitación. Se puede elegir una foto, pasar a la anterior o la siguiente, o ponerla a pantalla completa.
 - **Música**: las 3 músicas de fondo, con fade in y fade out, play/pausa, volumen y mute. También tiene el volumen master.
 - **Salida**: streaming, grabación y fundido a negro. Streaming y grabación piden un segundo toque para confirmar.
 - **OUT GRÁFICA**: saca zócalo, logo y placas de una vez.

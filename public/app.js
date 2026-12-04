@@ -123,7 +123,7 @@
 
   function inputLabel(key) {
     if (!key) return "—";
-    const all = [...CFG.camaras, ...CFG.planos, ...CFG.videos, CFG.fotos, ...CFG.placas.items, CFG.logoZocalo];
+    const all = [...CFG.camaras, ...CFG.planos, ...CFG.videos, ...CFG.placas.items, CFG.logoZocalo];
     const found = all.find((item) => item.key === key);
     if (found) return found.label;
     return state.inputs.get(key)?.title || "—";
@@ -168,7 +168,6 @@
     build("camarasGrid", CFG.camaras, {});
     build("planosGrid", CFG.planos, {});
     build("videosGrid", CFG.videos, { isVideo: true });
-    build("fotosAireGrid", [{ ...CFG.fotos, label: "Fotos a pantalla completa" }], {});
 
     // Logo (overlay toggle)
     const logoGrid = $("logoGrid");
@@ -490,44 +489,6 @@
     $("zocaloOut").addEventListener("click", zocaloOut);
   }
 
-  // ---------- Fotos ----------
-
-  function renderFotos() {
-    const info = state.inputs.get(CFG.fotos.key);
-    const list = $("fotoList");
-    if (!info) {
-      list.innerHTML = `<p class="empty">La lista de fotos no está en vMix.</p>`;
-      return;
-    }
-    const items = [...info.el.querySelectorAll("list > item")];
-    const signature = items.map((i) => i.textContent + (i.getAttribute("selected") || "")).join("|");
-    if (list.dataset.signature === signature) return;
-    list.dataset.signature = signature;
-    list.innerHTML = "";
-    items.forEach((item, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "foto-item";
-      if (item.getAttribute("selected") === "true") button.classList.add("is-selected");
-      const name = item.textContent.split(/[\\/]/).pop();
-      button.innerHTML = `<b>${index + 1}</b><span></span>`;
-      button.querySelector("span").textContent = name;
-      button.addEventListener("click", () =>
-        run(`Foto ${index + 1}`, [["SelectIndex", { Input: CFG.fotos.key, Value: index + 1 }]])
-      );
-      list.appendChild(button);
-    });
-  }
-
-  function bindFotos() {
-    document.querySelectorAll("[data-fotos]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const fn = button.dataset.fotos === "next" ? "NextItem" : "PreviousItem";
-        run(button.dataset.fotos === "next" ? "Foto siguiente" : "Foto anterior", [[fn, { Input: CFG.fotos.key }]]);
-      });
-    });
-  }
-
   // ---------- Música ----------
 
   function buildMusic() {
@@ -697,7 +658,6 @@
     renderCuadros();
     paintMusic();
     paintSalida();
-    renderFotos();
     const gt = currentGtText();
     $("zocaloActual").textContent = gt === null ? "GT no encontrado" : gt || "(vacío)";
     const zocaloOnAir = state.overlays[CFG.zocalo.overlay] === CFG.zocalo.key;
@@ -758,7 +718,6 @@
   buildCuadros();
   buildMusic();
   bindZocalos();
-  bindFotos();
   bindSalida();
   setMode("directo");
   bindGeneral();

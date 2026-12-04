@@ -32,7 +32,6 @@ window.MGB_CONFIG = {
     nombres: { 0: "Fondo", 1: "Cuadro 1", 2: "Cuadro 2", 3: "Cuadro 3", 4: "Cuadro 4", 5: "Video" },
     // fuentes que se pueden poner en un cuadro (además de las cámaras)
     extras: [
-      { label: "Fotos (lista)", key: "f81ca935-c2be-457b-b6f3-6d44c2efe1e6" },
       { label: "Ya comienza", key: "996fe584-0f2c-4ca0-b767-95b71f21d804" }
     ]
   },
@@ -63,9 +62,6 @@ window.MGB_CONFIG = {
       { label: "Logos redes", key: "a55aaf91-a0a4-47e1-a7d6-0b818c531ea1" }
     ]
   },
-
-  // Lista de fotos de la capacitación
-  fotos: { label: "Fotos", key: "f81ca935-c2be-457b-b6f3-6d44c2efe1e6" },
 
   // Música de fondo
   musica: {
